@@ -1,0 +1,1 @@
+window.FBS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwZKNUTsnNGpuZMlLCz3ah3qnNipwfRkf-FRWYaqiCkE_bXEKAOQc8wTHY5dSyzWFnjmg/exec';
