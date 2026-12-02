@@ -1,9 +1,29 @@
 
 'use strict';
 
-const { projects, surveys } = window.FBS_SCHEMA;
+const { surveys } = window.FBS_SCHEMA;
 const slug = document.body.dataset.survey;
 const survey = surveys[slug];
+
+const projects = slug === 'after-signing'
+    ? [
+        'ملفى المكيمن',
+        'ملفى جدة',
+        'ملفى الحوية',
+        'ملفى تبوك هيلز',
+        'ملفى الأصالة 2',
+        'نزل خيالا'
+    ]
+    : [
+        'ملفى المكيمن',
+        'ملفى جدة',
+        'ملفى الحوية',
+        'ملفى تبوك هيلز',
+        'ملفى الأصالة 2',
+        'نزل الدار',
+        'نزل خيالا',
+        'ملفى الأصالة 1'
+    ];
 const form = document.querySelector('#surveyForm');
 const statusEl = document.querySelector('#status');
 const button = document.querySelector('#submitBtn');
@@ -668,3 +688,270 @@ form.addEventListener('submit', async e => {
             : 'إرسال التقييم';
     }
 });
+
+
+// ========================================
+// Two-Step Survey
+// ========================================
+
+(() => {
+    const cards = form.querySelectorAll(':scope > section.card');
+
+    const customerCard = cards[0];
+    const questionsCard = cards[1];
+    const submitCard = cards[2];
+
+    let currentStep = 1;
+
+    // Progress indicator
+    const progress = document.createElement('section');
+
+    progress.className = 'card';
+    progress.style.padding = '18px 20px';
+
+    progress.innerHTML = `
+        <div style="
+            display:flex;
+            align-items:center;
+            gap:10px;
+            justify-content:space-between;
+        ">
+            <div style="display:flex;align-items:center;gap:7px">
+                <span id="stepCircle1" style="
+                    width:30px;
+                    height:30px;
+                    display:grid;
+                    place-items:center;
+                    border-radius:50%;
+                    font-weight:800;
+                ">1</span>
+
+                <span id="stepLabel1" style="
+                    font-size:13px;
+                    font-weight:700;
+                ">بيانات العميل</span>
+            </div>
+
+            <div id="stepLine" style="
+                flex:1;
+                height:4px;
+                border-radius:10px;
+                background:#cfdae2;
+            "></div>
+
+            <div style="display:flex;align-items:center;gap:7px">
+                <span id="stepCircle2" style="
+                    width:30px;
+                    height:30px;
+                    display:grid;
+                    place-items:center;
+                    border-radius:50%;
+                    font-weight:800;
+                ">2</span>
+
+                <span id="stepLabel2" style="
+                    font-size:13px;
+                    font-weight:700;
+                ">تقييم تجربتك</span>
+            </div>
+        </div>
+
+        <div id="stepCounter" aria-live="polite" style="
+            text-align:center;
+            font-size:12px;
+            color:#5f7585;
+            margin-top:12px;
+        ">الخطوة 1 من 2</div>
+    `;
+
+    form.prepend(progress);
+
+    // Next button
+    const nextBtn = document.createElement('button');
+
+    nextBtn.type = 'button';
+    nextBtn.className = 'submit';
+    nextBtn.textContent = 'التالي ←';
+    nextBtn.style.marginTop = '22px';
+
+    customerCard.append(nextBtn);
+
+    // Previous button
+    const backBtn = document.createElement('button');
+
+    backBtn.type = 'button';
+    backBtn.className = 'submit';
+    backBtn.textContent = 'السابق';
+    backBtn.style.background = '#e8f1f6';
+    backBtn.style.color = '#0e3a5c';
+    backBtn.style.flex = '0 0 28%';
+
+    // Navigation buttons container
+    const actions = document.createElement('div');
+
+    actions.style.display = 'flex';
+    actions.style.gap = '10px';
+
+    button.before(actions);
+
+    button.style.flex = '1';
+    button.style.minWidth = '0';
+
+    actions.append(backBtn, button);
+
+    // Update progress
+    function updateProgress() {
+        const first = progress.querySelector('#stepCircle1');
+        const second = progress.querySelector('#stepCircle2');
+        const line = progress.querySelector('#stepLine');
+
+        first.style.background = '#0e3a5c';
+        first.style.color = '#ffffff';
+        first.textContent = currentStep === 2 ? '✓' : '1';
+
+        second.style.background =
+            currentStep === 2 ? '#0e3a5c' : '#deeaf1';
+
+        second.style.color =
+            currentStep === 2 ? '#ffffff' : '#0e3a5c';
+
+        line.style.background =
+            currentStep === 2 ? '#0e3a5c' : '#cfdae2';
+
+        progress.querySelector('#stepCounter').textContent =
+            `الخطوة ${currentStep} من 2`;
+
+        progress.querySelector('#stepLabel1').style.color =
+            '#0e3a5c';
+
+        progress.querySelector('#stepLabel2').style.color =
+            currentStep === 2 ? '#0e3a5c' : '#5f7585';
+
+        first.removeAttribute('aria-current');
+        second.removeAttribute('aria-current');
+
+        (currentStep === 1 ? first : second)
+            .setAttribute('aria-current', 'step');
+    }
+
+    // Show selected step
+    function showStep(step, scroll = true) {
+        currentStep = step;
+
+        customerCard.hidden = step !== 1;
+        questionsCard.hidden = step !== 2;
+        submitCard.hidden = step !== 2;
+
+        updateProgress();
+
+        if (scroll) {
+            progress.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+            });
+
+            const heading = (
+                step === 1 ? customerCard : questionsCard
+            ).querySelector('h2');
+
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+        }
+    }
+
+    // Validate customer information
+    function validateCustomer() {
+        let firstInvalid = null;
+
+        const name = form.custName.value.trim();
+        const mobile = phone(form.custPhone.value);
+        const project = form.project.value;
+
+        customerCard.querySelectorAll('.field')
+            .forEach(field => error(field, ''));
+
+        function invalid(input, text) {
+            error(input.closest('.field'), text);
+
+            if (!firstInvalid) {
+                firstInvalid = input;
+            }
+        }
+
+        if (name.length < 2) {
+            invalid(
+                form.custName,
+                'يرجى إدخال الاسم الكامل.'
+            );
+        }
+
+        if (!mobile) {
+            invalid(
+                form.custPhone,
+                'يرجى إدخال رقم جوال سعودي صحيح.'
+            );
+        }
+
+        if (!projects.includes(project)) {
+            invalid(
+                form.project,
+                'يرجى اختيار المشروع.'
+            );
+        }
+
+        if (firstInvalid) {
+            showStep(1, false);
+
+            firstInvalid.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+
+            firstInvalid.focus({
+                preventScroll: true
+            });
+
+            return false;
+        }
+
+        return true;
+    }
+
+    // Next step
+    function goNext() {
+        if (!validateCustomer()) return;
+
+        showStep(2);
+    }
+
+    nextBtn.addEventListener('click', goNext);
+
+    // Previous step
+    backBtn.addEventListener('click', () => {
+        if (button.disabled || pending) return;
+
+        showStep(1);
+    });
+
+    // Handle Enter key and prevent early submission
+    form.addEventListener('submit', event => {
+        if (button.disabled) return;
+
+        if (currentStep === 1) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            goNext();
+            return;
+        }
+
+        if (!validateCustomer()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    // Start on customer information page
+    showStep(1, false);
+})();
+
