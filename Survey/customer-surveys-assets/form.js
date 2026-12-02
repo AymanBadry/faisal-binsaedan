@@ -605,15 +605,20 @@ form.addEventListener('submit', async e => {
             );
 
             try {
-                await fetch(endpoint, {
+                const response = await fetch(endpoint, {
                     method: 'POST',
-                    mode: 'no-cors',
+                    mode: 'cors',
                     credentials: 'omit',
+                    redirect: 'follow',
                     body: new URLSearchParams({
                         payload: JSON.stringify(data)
                     }),
                     signal: controller.signal
                 });
+                
+                const result = await response.json();
+                
+                saved = response.ok && result.saved === true;
 
             } catch (_) {
                 // The response may already be saved.
